@@ -650,10 +650,15 @@ message RoutedError {
     // members one member twice. Nothing was written.
     DuplicateMember duplicate_member = 67;
     // A write below a property named a place it cannot reach: its path leads
-    // through a scalar or names nothing in a list, or ends at a value of
-    // another kind than the write needs. Nothing was written. The text is
-    // the path, the property first, its fields joined by a dot.
+    // through a scalar or a stored null, or names nothing in a list. Nothing
+    // was written. The text is the path, the property first, its fields
+    // joined by a dot.
     Text path_not_traversable = 68;
+    // A write below a property ended at a value of another kind than it
+    // works on: a list to add to or remove from, a number to increment; a
+    // stored null is such a value. Nothing was written. The text is the
+    // path, the property first, its fields joined by a dot.
+    Text path_type_mismatch = 69;
   }
   reserved 56;
   reserved "members_full";
