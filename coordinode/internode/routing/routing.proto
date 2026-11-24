@@ -649,6 +649,11 @@ message RoutedError {
     // A write would give a list a document property declares as unordered
     // members one member twice. Nothing was written.
     DuplicateMember duplicate_member = 67;
+    // A write below a property named a place it cannot reach: its path leads
+    // through a scalar or names nothing in a list, or ends at a value of
+    // another kind than the write needs. Nothing was written. The text is
+    // the path, the property first, its fields joined by a dot.
+    Text path_not_traversable = 68;
   }
   reserved 56;
   reserved "members_full";
