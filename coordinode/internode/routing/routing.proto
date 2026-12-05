@@ -360,6 +360,10 @@ message RoutedCommit {
   // The node versions the caller built its statements on: a node at another
   // version refuses the whole commit.
   repeated RoutedExpectation expect = 6;
+  // How long the commit waits for the commits already admitted on its keys
+  // to land instead of being refused by them, reserving its keys meanwhile,
+  // in milliseconds; zero refuses at once on an overlap.
+  uint64 overlap_wait_ms = 7;
 }
 
 // A node and the version a caller believes it is at.
