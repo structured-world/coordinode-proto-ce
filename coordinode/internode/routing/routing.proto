@@ -735,6 +735,10 @@ message WriteOutcomeUnknown {
     // The write concern's timeout, in milliseconds, ran out before the write
     // was acknowledged; the write is not rolled back.
     uint32 write_concern_timeout_ms = 3;
+    // The statement's own time ran out, this many milliseconds after the
+    // write was handed to the log, before the write was acknowledged; the
+    // write is not rolled back, and its operation tells its outcome.
+    uint32 statement_deadline_ms = 5;
   }
   // The interactive transaction whose commit this was; absent for a
   // statement committed on its own.
