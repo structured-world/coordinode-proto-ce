@@ -198,10 +198,11 @@ message Execute {
   // Read concern of this statement alone. Absent, the statement takes the
   // session's (set by Configure), and a session that set none the server's
   // configured default. Within the message, a level of
-  // READ_CONCERN_LEVEL_UNSPECIFIED, a zero after_ts, wait_ms or at_timestamp
-  // and an absent after_position likewise leave that part to the session. Refused with INVALID_ARGUMENT on
-  // a statement inside a transaction, which runs under the settings fixed at
-  // its Begin.
+  // READ_CONCERN_LEVEL_UNSPECIFIED, a zero after_ts or at_timestamp, and an
+  // absent wait_ms or after_position likewise leave that part to the
+  // session; a wait_ms of 0 is a probe of its own. Refused with
+  // INVALID_ARGUMENT on a statement inside a transaction, which runs under
+  // the settings fixed at its Begin.
   optional coordinode.v1.replication.ReadConcern read_concern = 5;
 
   // Write concern of this statement alone, resolved and refused inside a

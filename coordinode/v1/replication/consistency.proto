@@ -143,9 +143,8 @@ message ReadConcern {
   //
   // Valid with level MAJORITY or SNAPSHOT (without `at_timestamp`); LOCAL or
   // LINEARIZABLE with a causal bound is rejected with FAILED_PRECONDITION.
-  // A member that cannot meet the bound yet refuses the read with
-  // UNAVAILABLE, reason READ_NOT_READY, unless `wait_ms` lets it wait; it
-  // never answers from an earlier point.
+  // A member that cannot meet the bound yet waits for it as `wait_ms` says;
+  // it never answers from an earlier point.
   uint64 after_ts = 4;
 
   // Causal position: the read is served only where this history has applied
@@ -155,17 +154,22 @@ message ReadConcern {
   // FAILED_PRECONDITION. Same rules as `after_ts` otherwise.
   HistoryPosition after_position = 5;
 
-  // How long, in milliseconds, the read may wait for a causal bound the
-  // serving member does not meet yet. 0 = no waiting: the read is refused as
-  // not ready at once. The wait never lowers the bound: when it runs out the
-  // read is refused the same way. It lasts no longer than the call: the
-  // call's deadline ends it with DEADLINE_EXCEEDED, reason
-  // QUERY_DEADLINE_EXCEEDED, and cancelling the call or the session statement
-  // with CANCELLED, reason QUERY_CANCELLED. The server sets no limit of its
-  // own on it. A waiting read holds one of the member's command places, so a
-  // member out of them refuses a further command before it runs with
-  // RESOURCE_EXHAUSTED, reason MEMBER_BUSY.
-  uint32 wait_ms = 6;
+  // A readiness probe: how long, in milliseconds, the read may wait for the
+  // state it needs (a causal bound, the applied prefix a linearizable read
+  // proved, a commit still landing) before it is refused with UNAVAILABLE,
+  // reason READ_NOT_READY. 0 refuses at once a read whose state is not ready
+  // yet. The wait never lowers what the read must see.
+  //
+  // Absent, the read is an ordinary one: it waits for that state for as long
+  // as the statement may run, and its statement's deadline, not a not-ready
+  // answer, ends it (DEADLINE_EXCEEDED, reason QUERY_DEADLINE_EXCEEDED). On a
+  // Session an absent value takes the session's setting, which is itself
+  // absent unless a Configure named one.
+  //
+  // Either wait lasts no longer than the statement: its deadline ends it as
+  // above, and cancelling the call or the session statement with CANCELLED,
+  // reason QUERY_CANCELLED.
+  optional uint32 wait_ms = 6;
 
   // Snapshot pin: read the database as of this HLC timestamp (microseconds
   // since Unix epoch, leader-assigned).

@@ -156,10 +156,12 @@ message RoutedSettings {
   uint64 after_ts = 8;
   // Causal position in one history's log; absent is no bound.
   RoutedPosition after_position = 9;
-  // How long the read may wait for a causal bound not met yet, in
-  // milliseconds; zero refuses it as not ready at once. A forwarded read
-  // carries what its ingress left of its wait, one budget for both.
-  uint32 causal_wait_ms = 10;
+  // A readiness probe's allowance in milliseconds: the read is refused as
+  // not ready once it passes, at once for zero. Absent, the read is an
+  // ordinary one and waits for its state until `deadline_ms` ends it. A
+  // forwarded probe carries what its ingress left of its allowance, one
+  // budget for both.
+  optional uint32 causal_wait_ms = 10;
   // Timestamp a snapshot read is pinned to; zero pins none.
   uint64 at_timestamp = 3;
   // When a write is acknowledged; absent takes the executing member's
