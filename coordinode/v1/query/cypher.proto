@@ -87,8 +87,7 @@ message ExecuteCypherRequest {
   // (4096 MiB) is rejected with INVALID_ARGUMENT. A statement that needs more
   // fails with RESOURCE_EXHAUSTED, reason EXCEEDS_MEMORY_BUDGET, and returns
   // no partial result. A node passing a session's statement to the leader
-  // carries the session's setting here. The statement's deadline is the
-  // call's gRPC deadline.
+  // carries the session's setting here.
   optional uint32 query_memory_limit_mb = 9;
 
   // The client operation this statement carries out. Its writes take effect
@@ -96,6 +95,14 @@ message ExecuteCypherRequest {
   // already took effect runs nothing and is refused with FAILED_PRECONDITION,
   // reason OPERATION_SETTLED. Absent runs the statement unbound.
   coordinode.v1.operation.OperationRef operation = 10;
+
+  // How long the statement may run, in milliseconds, counted from when the
+  // server received it: waiting for a command place and for the state its
+  // read needs, routing, execution and acknowledgement together. 0 sets no
+  // limit. Absent takes the server's `statement_timeout_ms`. A call deadline
+  // that comes earlier ends it first. Either ends the statement with
+  // DEADLINE_EXCEEDED, reason QUERY_DEADLINE_EXCEEDED.
+  optional uint64 statement_timeout_ms = 11;
 }
 
 message ExecuteCypherResponse {

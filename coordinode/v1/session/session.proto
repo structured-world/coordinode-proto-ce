@@ -159,6 +159,13 @@ message Configure {
   // session changes. Zero or a value past the administrative ceiling
   // (4096 MiB) is rejected and changes nothing.
   optional uint32 query_memory_limit_mb = 7;
+
+  // How long each statement may run, in milliseconds from its receipt, when
+  // the statement names none: 0 sets no limit. Absent leaves the session's
+  // as it is; a session that never named one takes the server's
+  // `statement_timeout_ms`. The stream's own life sets no limit: only a
+  // statement's time is counted.
+  optional uint64 statement_timeout_ms = 8;
 }
 
 // Execute one query statement.
@@ -229,6 +236,15 @@ message Execute {
   // OPERATION_SETTLED). Absent runs the statement unbound. Refused inside a
   // transaction, whose operation is named on its Begin or its Commit.
   coordinode.v1.operation.OperationRef operation = 9;
+
+  // How long this statement may run, in milliseconds from when the server
+  // received it: waiting for a command place, for its transaction's turn
+  // and for the state its read needs, routing, execution and
+  // acknowledgement together. 0 sets no limit. Absent takes the session's
+  // (Configure), then the server's `statement_timeout_ms`. It ends the
+  // statement alone with a SessionError, code DEADLINE_EXCEEDED, reason
+  // QUERY_DEADLINE_EXCEEDED; the session and its other statements go on.
+  optional uint64 statement_timeout_ms = 10;
 }
 
 // A place in the client's source code, sent by a driver in debug mode.
