@@ -303,6 +303,20 @@ message Commit {
   // caller decides what to do next from those rather than reading the node
   // again and racing a second time.
   repeated ExpectedNodeVersion expect = 4;
+
+  // How long, in milliseconds, the commit waits for commits already being
+  // written on its keys to land instead of being refused by them. While it
+  // waits its keys are reserved: those earlier commits land first, and a
+  // commit arriving on the same keys meanwhile is refused with ABORTED,
+  // reason TRANSACTION_CONFLICT, so that on its retry it sees this commit.
+  // A wait that runs out with an earlier commit still being written refuses
+  // this one the same way, gives the reservation back and applies nothing.
+  // The wait is part of the command and ends no later than its statement
+  // time. Zero refuses at once on such a commit, as an ordinary commit does.
+  // For a transaction that changes what concurrent writers condition their
+  // commits on (a setting every writer names in `expect`), which under steady
+  // writes would otherwise lose to one of them on every attempt.
+  uint32 overlap_wait_ms = 5;
 }
 
 // A node and the version the caller believes it is at.
