@@ -5,6 +5,7 @@ package coordinode.v2.graph;
 import "coordinode/v1/common/types.proto";
 import "coordinode/v1/operation/operation.proto";
 import "coordinode/v1/query/vector.proto";
+import "coordinode/v1/replication/consistency.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/empty.proto";
@@ -32,7 +33,13 @@ service SchemaService {
   // Acceptance is not readiness: a definition that could refuse stored
   // records is proved over them in the background, and a uniqueness is
   // proved by the build of its index; the rules in force before stay until
-  // then. The response names that work per object; AwaitSchema waits for it.
+  // then. The call answers once the publication committed (or the package
+  // was found already in place), with each object's readiness: every object
+  // READY, or the background work still running named per object, which
+  // goes on without the call and is inspected later from any connection
+  // (AwaitSchema, GetIndexBuild). A request naming `ready_wait` waits that
+  // long at most for the work after the publication; the time running out
+  // answers the same way, the publication standing and nothing cancelled.
   //
   // Refused, with nothing published, when the request is malformed or too
   // large (INVALID_ARGUMENT), when a declaration differs from the object in
@@ -617,6 +624,14 @@ message PublishSchemaRequest {
   // OPERATION_SETTLED, naming its outcome. Unset: no operation identity. A
   // request that changes nothing records nothing under it.
   coordinode.v1.operation.OperationRef operation = 4;
+  // How long, at most, the call waits after the publication for the
+  // background work it started to put its objects in force, within the
+  // call's own deadline. Unset or zero: the call answers as soon as the
+  // publication committed, with the work still running named per object.
+  // The wait runs outside the publication, which has committed when it
+  // starts: its running out is not a failure of the publication, and
+  // cancels nothing.
+  google.protobuf.Duration ready_wait = 5;
 }
 
 // The kind of a schema object.
@@ -665,6 +680,12 @@ message PublishedSchemaObject {
   // already. Awaited with AwaitSchema; kept across a restart or a change of
   // leader.
   optional uint64 operation = 6;
+  // Where the object stands when the call answers: READY when it is in
+  // force over the stored data, PENDING while its background work runs,
+  // FAILED when that work ended without putting it in force.
+  SchemaReadinessState readiness = 7;
+  // Why its work failed, for FAILED; empty otherwise.
+  string failure = 8;
 }
 
 message PublishSchemaResponse {
@@ -674,6 +695,11 @@ message PublishSchemaResponse {
   // Every declared object: labels, then edge types, then constraints, each
   // in request order.
   repeated PublishedSchemaObject objects = 2;
+  // A causal receipt covering the publication and the activation of every
+  // object READY in this answer: a read or transaction bounded by its
+  // `operation_time` (ReadConcern.after_ts) sees those objects in force. A
+  // causal session folds it in like a statement's receipt.
+  coordinode.v1.replication.CausalReceipt receipt = 3;
 }
 
 message AwaitSchemaRequest {
