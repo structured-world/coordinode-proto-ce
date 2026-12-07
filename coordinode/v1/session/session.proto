@@ -488,9 +488,12 @@ message Committed {
   // sequence number of the write, so it is the exact snapshot anchor:
   // `AS OF TIMESTAMP <commit_ts>` sees this transaction and nothing committed
   // later; a change-stream consumer that has processed it resumes from
-  // `commit_ts + 1`. Present in every mode; a read-only transaction reports
-  // its pinned read timestamp. It is the transaction's causal operation
-  // time: a causal session folds it into the `after_ts` of what follows.
+  // `commit_ts + 1`. Present in every mode; a transaction that wrote nothing
+  // reports the latest commit its view saw that every member applying the
+  // same log can be brought to, never a later point from the clock, so a
+  // session bounded by it can read again. It is the transaction's causal
+  // operation time: a causal session folds it into the `after_ts` of what
+  // follows.
   uint64 commit_ts = 1;
 
   // Where the commit's entry is in its history's log, for a causal read

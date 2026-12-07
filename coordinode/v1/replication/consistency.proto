@@ -115,8 +115,10 @@ message HistoryPosition {
 // passes it as `ReadConcern.after_ts`.
 message CausalReceipt {
   // For a write, the commit timestamp of its own writes; for a read, the
-  // timestamp its view was taken at: every commit at or below it that was
-  // visible to the read. HLC microseconds. Zero when the statement has none:
+  // latest commit its view saw that every member applying the same log can
+  // be brought to: a causal lower bound for what follows, covering the state
+  // read, never a later point from the clock. HLC microseconds. Zero when
+  // the statement has none:
   // a write answered before it committed (a volatile journal level, or
   // `acks: 0`), which gives no causal dependency to wait for.
   uint64 operation_time = 1;
