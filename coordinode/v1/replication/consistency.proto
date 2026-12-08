@@ -145,8 +145,8 @@ message ReadConcern {
   //
   // Valid with level MAJORITY or SNAPSHOT (without `at_timestamp`); LOCAL or
   // LINEARIZABLE with a causal bound is rejected with FAILED_PRECONDITION.
-  // A member that cannot meet the bound yet waits for it as `wait_ms` says;
-  // it never answers from an earlier point.
+  // A member that cannot meet the bound yet waits for it as `readiness`
+  // says; it never answers from an earlier point.
   uint64 after_ts = 4;
 
   // Causal position: the read is served only where this history has applied
@@ -156,22 +156,16 @@ message ReadConcern {
   // FAILED_PRECONDITION. Same rules as `after_ts` otherwise.
   HistoryPosition after_position = 5;
 
-  // A readiness probe: how long, in milliseconds, the read may wait for the
-  // state it needs (a causal bound, the applied prefix a linearizable read
-  // proved, a commit still landing) before it is refused with UNAVAILABLE,
-  // reason READ_NOT_READY. 0 refuses at once a read whose state is not ready
-  // yet. The wait never lowers what the read must see.
+  // What the read does while the state it needs (a causal bound, the applied
+  // prefix a linearizable read proved, a commit still landing) is not ready
+  // where it is served. Neither choice lowers what the read must see.
   //
-  // Absent, the read is an ordinary one: it waits for that state for as long
-  // as the statement may run, and its statement's deadline, not a not-ready
-  // answer, ends it (DEADLINE_EXCEEDED, reason QUERY_DEADLINE_EXCEEDED). On a
-  // Session an absent value takes the session's setting, which is itself
-  // absent unless a Configure named one.
-  //
-  // Either wait lasts no longer than the statement: its deadline ends it as
-  // above, and cancelling the call or the session statement with CANCELLED,
-  // reason QUERY_CANCELLED.
-  optional uint32 wait_ms = 6;
+  // UNSPECIFIED: on a Session the session's setting, which is AWAIT unless a
+  // Configure named another; elsewhere AWAIT.
+  Readiness readiness = 7;
+
+  reserved 6;
+  reserved "wait_ms";
 
   // Snapshot pin: read the database as of this HLC timestamp (microseconds
   // since Unix epoch, leader-assigned).
@@ -188,6 +182,22 @@ message ReadConcern {
   // at or after it), `at_timestamp` is a pin (read exactly this version).
   // The two are mutually exclusive.
   uint64 at_timestamp = 3;
+}
+
+// What a read does while the state it needs is not ready yet.
+enum Readiness {
+  // Unset: left to the session's setting, and then AWAIT.
+  READINESS_UNSPECIFIED = 0;
+  // Wait for the state for as long as the statement may run. The statement's
+  // deadline ends the wait (DEADLINE_EXCEEDED, reason QUERY_DEADLINE_EXCEEDED),
+  // and cancelling the call or the session statement ends it with CANCELLED,
+  // reason QUERY_CANCELLED. Naming it on a Session's Configure returns the
+  // session to waiting after IMMEDIATE.
+  READINESS_AWAIT = 1;
+  // Refuse at once, with UNAVAILABLE and reason READ_NOT_READY, a read whose
+  // state is not ready yet. A read whose state is ready runs within the
+  // statement's deadline like any other.
+  READINESS_IMMEDIATE = 2;
 }
 
 // How a vector search treats the read's snapshot: the same modes as the

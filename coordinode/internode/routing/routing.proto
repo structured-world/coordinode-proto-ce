@@ -156,12 +156,13 @@ message RoutedSettings {
   uint64 after_ts = 8;
   // Causal position in one history's log; absent is no bound.
   RoutedPosition after_position = 9;
-  // A readiness probe's allowance in milliseconds: the read is refused as
-  // not ready once it passes, at once for zero. Absent, the read is an
-  // ordinary one and waits for its state until `deadline_ms` ends it. A
-  // forwarded probe carries what its ingress left of its allowance, one
-  // budget for both.
-  optional uint32 causal_wait_ms = 10;
+  // Field 10 carried a readiness allowance in milliseconds; a read now
+  // either waits within its deadline or refuses at once.
+  reserved 10;
+  reserved "causal_wait_ms";
+  // True: refuse at once as not ready a read whose state is not ready here.
+  // False: wait for it until `deadline_ms` ends the read.
+  bool immediate = 12;
   // Timestamp a snapshot read is pinned to; zero pins none.
   uint64 at_timestamp = 3;
   // When a write is acknowledged; absent takes the executing member's
@@ -337,6 +338,10 @@ message RoutedBegin {
   // The client operation its commit carries out, in the descriptor's byte
   // form; empty for none. Required to commit it at idle expiry.
   bytes operation = 4;
+  // What is left of the caller's deadline, in milliseconds; zero for none.
+  // The start's wait for its causal bound ends there, and the transaction
+  // is then not opened.
+  uint64 deadline_ms = 6;
 }
 
 // Whether the transaction is open.
