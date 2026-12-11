@@ -238,6 +238,10 @@ message RoutedStatement {
   // in the one call; no separate Begin travels first. A start naming an open
   // ID is refused before the statement runs.
   RoutedStart start = 10;
+  // The statement of `transaction_id` reads for update: the node records it
+  // reads stay protected until the transaction commits. Never set without a
+  // transaction.
+  bool for_update = 11;
 }
 
 // How the command that starts a transaction opens it.
