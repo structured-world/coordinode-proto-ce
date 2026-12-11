@@ -245,6 +245,17 @@ message Execute {
   // statement alone with a SessionError, code DEADLINE_EXCEEDED, reason
   // QUERY_DEADLINE_EXCEEDED; the session and its other statements go on.
   optional uint64 statement_timeout_ms = 10;
+
+  // Read for update: every node record this statement reads stays protected
+  // until its transaction commits, after the statement's result has ended.
+  // The commit is refused with ABORTED, reason TRANSACTION_CONFLICT, nothing
+  // of the transaction applied, when another transaction wrote one of those
+  // records after the view it was read from, before the read or after it,
+  // an update or a delete. The protected version is the one this statement
+  // saw: no version, timestamp or lookup before the transaction is needed.
+  // Only a statement of an open transaction reads for update; one without a
+  // txid is refused with INVALID_ARGUMENT, reason INVALID_FIELD.
+  bool for_update = 11;
 }
 
 // A place in the client's source code, sent by a driver in debug mode.
