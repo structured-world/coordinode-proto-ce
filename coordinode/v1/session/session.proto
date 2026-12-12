@@ -90,13 +90,16 @@ message ClientFrame {
 
 // Open a change-stream subscription on the session.
 //
-// The registration it reads as lives in the shard's consumer registry, not in
-// the session: closing the session ends only delivery, and the consumer
-// resumes its incarnation from another session or through the change-stream
-// service.
+// An ordinary watch names only its interest and, to continue, a cursor: it
+// owns nothing on the server, and closing the session or cancelling the
+// request ends its delivery. A subscription naming a consumer reads as that
+// registration, which lives in the shard's consumer registry, not in the
+// session: the consumer resumes its incarnation from another session or
+// through the change-stream service.
 message Subscribe {
-  // Which consumer to register or resume and where to start, exactly as the
-  // change-stream service's Subscribe takes it.
+  // The interest and where to start, and for a registered consumer which
+  // one to register or resume, exactly as the change-stream service's
+  // Subscribe takes it.
   coordinode.v1.replication.SubscribeRequest request = 1;
 
   // Log entries the client can take before its first Credit frame. Zero
@@ -375,7 +378,8 @@ message ServerFrame {
     // see of the cluster, and the settings in effect. Sent in answer to a
     // Configure, and unsolicited whenever the state changes.
     ConnectionStatus connection_status = 8;
-    // Acknowledges Subscribe, carrying the registration's incarnation.
+    // Acknowledges Subscribe, carrying the cursor it starts at and, for a
+    // registered consumer, the registration's incarnation.
     Subscribed subscribed = 9;
     // Units of a subscription, in log order, from at most the credit left of
     // log entries.
@@ -391,8 +395,14 @@ message ServerFrame {
 message Subscribed {
   // Incarnation of the registration the subscription reads as: the one just
   // registered, or the one resumed. Pass it to acknowledge and
-  // cancel_subscription.
+  // cancel_subscription. Zero for an ordinary watch, which registers nothing.
   uint64 incarnation = 1;
+
+  // The cursor the subscription starts at, sent before any event and
+  // whether or not anything is committed: a client that loses the session
+  // before the first batch resumes from it without a gap. Opaque, as a
+  // batch's cursor is.
+  bytes cursor = 2;
 }
 
 // Units of one subscription, oldest first, from as many log entries as were

@@ -9,59 +9,71 @@ package coordinode.v1.replication;
 // put, patch or removal of a node, a relationship's presence, its
 // properties, or one version or discriminated instance of it. The client
 // keeps an opaque cursor and reconnects with it to continue where it chose.
-// At-least-once delivery. History is released only up to a cursor the
-// client acknowledges with AcknowledgeSubscription.
+// At-least-once delivery.
+//
+// Reading the feed is a read: opening a stream, following it, waiting and
+// closing it write nothing to the source. An ordinary watch names only its
+// interest and owns nothing on the server; the log's own retention decides
+// how far back a cursor reaches. A named registration, its saved position
+// and strict protection are separate, explicit requests.
 service ChangeStreamService {
   // Open a long-lived server-side streaming RPC that tails the Raft log.
   //
-  // The server streams ChangeBatch messages, each with whole units, once the
-  // serving node has applied their log entries; entries that are not
-  // committed yet are never sent. Every unit the stream passes is in a
-  // batch, one with no event the interest takes too. When caught up, the
-  // stream waits until the node applies another entry. The stream stays
-  // open until the client cancels or the connection drops.
+  // The first message carries no unit and the cursor the stream starts at,
+  // sent at once even when nothing is committed: a client that disconnects
+  // before any event resumes from it without a gap. Then the server streams
+  // ChangeBatch messages, each with whole units, once the serving node has
+  // applied their log entries; entries that are not committed yet are never
+  // sent. Every unit the stream passes is in a batch, one with no event the
+  // interest takes too. When caught up, the stream waits until the node
+  // applies another entry. The stream stays open until the client cancels
+  // or the connection drops.
   //
-  // On reconnect, pass the cursor of the last batch received to resume
-  // without gaps. Omit it to start where the registration stands: its
-  // acknowledged position, or the oldest retained entry for a new one. A
-  // cursor binds the history, the event interpretation and the interest it
-  // was read with: one of another history or interpretation, or read with
-  // another interest than the request's, is refused with INVALID_ARGUMENT.
+  // An ordinary watch (no `consumer_id`) without a cursor starts at the end
+  // of what the serving node has applied when it opens: a commit racing the
+  // open is behind that start or delivered after it, and nothing older is
+  // replayed. With a cursor it continues where the cursor stands, inside a
+  // transaction too. A cursor binds the history, the event interpretation
+  // and the interest it was read with: one of another history or
+  // interpretation, or read with another interest or in another namespace
+  // than the request's, is refused with INVALID_ARGUMENT.
   //
-  // Every stream reads as a registered consumer: the request names the
-  // consumer and either registers it with an explicit retention policy
-  // (`incarnation` 0) or resumes a live registration (`incarnation` from the
-  // first stream). The registration outlives the connection until
-  // CancelSubscription. The response's initial metadata carries the
-  // registration's incarnation as `x-coordinode-consumer-incarnation`.
+  // A stream naming a `consumer_id` reads as that registered consumer: it
+  // either registers it with an explicit retention policy (`incarnation` 0)
+  // or resumes a live registration (`incarnation` from the first stream).
+  // The registration outlives the connection until CancelSubscription; the
+  // response's initial metadata carries its incarnation as
+  // `x-coordinode-consumer-incarnation`. Without a cursor such a stream
+  // starts where the registration stands: its acknowledged position, or the
+  // oldest retained entry for a new one.
   //
   // A position the log no longer holds is refused with FAILED_PRECONDITION
   // and ErrorInfo reason RETENTION_LOST (metadata `requested_index`,
   // `first_retained_index`): the stream never resumes past a gap, and never
-  // jumps to the newest entry in its place. An ORDINARY consumer that gets it
-  // rebuilds its state and acknowledges a position the log holds. A
-  // registration that has ended is refused with FAILED_PRECONDITION and
-  // reason CONSUMER_TERMINATED (metadata `incarnation`, `reason`,
-  // `checkpoint`); registering the id again starts a new incarnation.
+  // jumps to the newest entry in its place. The client rebuilds its state
+  // and opens again. A registration that has ended is refused with
+  // FAILED_PRECONDITION and reason CONSUMER_TERMINATED (metadata
+  // `incarnation`, `reason`, `checkpoint`); registering the id again starts
+  // a new incarnation.
   //
   // A unit the stream cannot project (a change recorded without the context
   // that says what it means) fails the stream with FAILED_PRECONDITION and
   // ErrorInfo reason CHANGE_FEED_UNSUPPORTED; the stream does not pass it.
   //
-  // Sending a batch is not delivery: a stream resumed without a cursor
-  // starts at the acknowledged position and re-sends what the client never
-  // acknowledged, while the log still holds it. A cursor chooses where
-  // reading starts and releases nothing.
+  // Sending a batch is not delivery, and its cursor is not the client's
+  // progress: a client that needs to resume stores the cursor with the
+  // effects it took from the batch. A cursor chooses where reading starts
+  // and releases nothing.
   rpc Subscribe(SubscribeRequest) returns (stream ChangeBatch);
 
-  // State that the client holds, durably, every unit of its subscription
-  // before `cursor`: the registration may stop protecting that history, and
-  // a stream resumed without a cursor starts there. Only this call releases
-  // history; acknowledging an earlier cursor than a previous one changes
-  // nothing. Refused with INVALID_ARGUMENT for a cursor past what the
-  // serving node has applied (nothing that far was sent) or of another
-  // history, and like CancelSubscription for an ended or unknown
-  // incarnation.
+  // State, for a registered consumer, that the client holds durably every
+  // unit of its subscription before `cursor`: a STRICT registration may
+  // stop protecting that history, and a registered stream resumed without a
+  // cursor starts there. An ordinary watch has nothing to acknowledge.
+  // Acknowledging an earlier cursor than a previous one changes nothing.
+  // Refused with INVALID_ARGUMENT for a cursor past what the serving node
+  // has applied (nothing that far was sent) or of another history, and like
+  // CancelSubscription for an ended or unknown incarnation.
   rpc AcknowledgeSubscription(AcknowledgeSubscriptionRequest) returns (AcknowledgeSubscriptionResponse);
 
   // End a consumer's registration: it stops holding the log, and its
@@ -145,8 +157,10 @@ message NameList {
 }
 
 message SubscribeRequest {
-  // The cursor of the last batch received. Omit to start where the
-  // registration stands.
+  // The cursor to continue from: the last one received, or the one stored
+  // with the effects the client took. Omit for a fresh watch, which starts
+  // at the end of what the serving node has applied, or for a registered
+  // stream to start where its registration stands.
   bytes cursor = 1;
 
   // What the subscription follows; with a cursor, the interest it was read
@@ -156,18 +170,21 @@ message SubscribeRequest {
   // included, and not the new one.
   ChangeInterest interest = 2;
 
-  // The consumer this stream reads as: globally unique, chosen by the client.
-  // Required, non-empty and at most 65525 bytes of UTF-8; a longer id is
-  // refused with INVALID_ARGUMENT.
+  // Empty for an ordinary watch, which registers nothing. Otherwise the
+  // registered consumer this stream reads as: globally unique, chosen by the
+  // client, at most 65525 bytes of UTF-8; a longer id is refused with
+  // INVALID_ARGUMENT.
   string consumer_id = 3;
 
-  // 0 registers the consumer anew with `retention`, starting at `cursor` (or
-  // the oldest retained entry without one); refused with ALREADY_EXISTS
-  // while another incarnation of the id is live. Any other value resumes
-  // that live incarnation, and `retention` is ignored.
+  // With a `consumer_id`: 0 registers the consumer anew with `retention`,
+  // starting at `cursor` (or the oldest retained entry without one); refused
+  // with ALREADY_EXISTS while another incarnation of the id is live. Any
+  // other value resumes that live incarnation, and `retention` is ignored.
+  // An ordinary watch sets neither; one that does is refused with
+  // INVALID_ARGUMENT.
   uint64 incarnation = 4;
 
-  // Required when registering (`incarnation` 0).
+  // Required when registering (`consumer_id` with `incarnation` 0).
   ConsumerRetention retention = 5;
 }
 
@@ -181,9 +198,9 @@ message ChangeBatch {
   repeated ChangeUnit units = 1;
 
   // Where the stream continues after this batch: pass it on reconnect to
-  // resume here, and to AcknowledgeSubscription once the units are held.
-  // Opaque; it binds the history, the event interpretation and the
-  // interest.
+  // resume here, and, for a registered consumer, to AcknowledgeSubscription
+  // once the units are held. Opaque; it binds the history, the event
+  // interpretation and the interest.
   bytes cursor = 2;
 }
 
