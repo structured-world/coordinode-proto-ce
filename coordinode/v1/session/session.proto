@@ -110,9 +110,11 @@ message Subscribe {
 
 // More credit for a subscription of this session: the server reads that many
 // more log entries for it. Unused credit accumulates; each entry a batch
-// passes uses one, whether or not it carried a unit. A subscription without
-// credit sends nothing and holds no part of the session's flow-control
-// window, so it never delays the other requests of the session.
+// passes uses one, whether or not it carried a unit. Credit bounds only
+// ChangeEvents: Subscribed and the error that ends the subscription need
+// none. A subscription without credit sends no ChangeEvents and holds no
+// part of the session's flow-control window, so it never delays the other
+// requests of the session.
 message Credit {
   // request_id of the Subscribe frame that opened the subscription.
   uint64 target_request_id = 1;
