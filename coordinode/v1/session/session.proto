@@ -103,7 +103,8 @@ message Subscribe {
   coordinode.v1.replication.SubscribeRequest request = 1;
 
   // Log entries the client can take before its first Credit frame. Zero
-  // sends nothing until a Credit arrives.
+  // sends no batch until a Credit arrives; the Subscribed answer, with the
+  // cursor the subscription starts at, comes either way.
   uint32 credit = 2;
 }
 

@@ -22,10 +22,11 @@ service ChangeStreamService {
   // The first message carries no unit and the cursor the stream starts at,
   // sent at once even when nothing is committed: a client that disconnects
   // before any event resumes from it without a gap. Then the server streams
-  // ChangeBatch messages, each with whole units, once the serving node has
-  // applied their log entries; entries that are not committed yet are never
-  // sent. Every unit the stream passes is in a batch, one with no event the
-  // interest takes too. When caught up, the stream waits until the node
+  // ChangeBatch messages once the serving node has applied their log
+  // entries; entries that are not committed yet are never sent. A unit too
+  // large for one batch arrives in fragments, each covering a contiguous
+  // range of its events (ChangeUnit). Every unit the stream passes is in a
+  // batch, one with no event the interest takes too. When caught up, the stream waits until the node
   // applies another entry. The stream stays open until the client cancels
   // or the connection drops.
   //
@@ -36,7 +37,8 @@ service ChangeStreamService {
   // transaction too. A cursor binds the history, the event interpretation
   // and the interest it was read with: one of another history or
   // interpretation, or read with another interest or in another namespace
-  // than the request's, is refused with INVALID_ARGUMENT.
+  // than the request's, is refused with INVALID_ARGUMENT at the open, before
+  // anything is sent or registered.
   //
   // A stream naming a `consumer_id` reads as that registered consumer: it
   // either registers it with an explicit retention policy (`incarnation` 0)
