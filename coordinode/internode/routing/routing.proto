@@ -65,16 +65,10 @@ message RoutedRequest {
     // The ingress took this many more frames of the statement's answer: the
     // member may send as many more.
     uint32 credit = 7;
-    // The ingress no longer reads the statement's answer: the statement
-    // stops, and a transaction it ran in is aborted.
+    // The ingress no longer reads the statement's answer: a statement still
+    // running stops, which ends a transaction it runs in. One that already
+    // ran to its end stays as it is.
     RoutedCancel cancel = 8;
-    // The ingress has the statement's whole answer, its end included, for
-    // its caller: a transaction the statement ran in passes its turn to the
-    // next command, and the member says so with its own `settled`. Until it
-    // arrives the member holds that turn; a cancel, or the session's end,
-    // before it aborts the transaction, its answer not known to have been
-    // taken.
-    RoutedSettled settled = 10;
   }
   // The name of the namespace the command's client session is bound to: the
   // member runs a statement, begin, commit or rollback in that namespace and
@@ -85,17 +79,6 @@ message RoutedRequest {
 
 // Carries nothing: the message is the signal.
 message RoutedCancel {}
-
-// Carries nothing: the message is the signal.
-message RoutedSettled {}
-
-// How a settlement ended at the member.
-message RoutedSettlement {
-  // Empty when the statement stays in its transaction; otherwise the
-  // failure, a RoutedError in its protobuf encoding, as the other answers
-  // carry theirs.
-  bytes error = 1;
-}
 
 // One message from the member on a session.
 message RoutedReply {
@@ -118,14 +101,6 @@ message RoutedReply {
     // The answer broke after it began (a row that could not be encoded):
     // what the command did is unknown. The text says what broke.
     string broken = 8;
-    // The member's answer to the ingress's `settled`. Without an error the
-    // statement stays in its transaction whatever later becomes of the
-    // session; with one the statement does not stand (its transaction ended
-    // before the settlement reached it) and the ingress's caller gets that
-    // failure. Until it arrives the ingress has not delivered the answer as
-    // taken, since a session lost before the member read the settlement
-    // aborts the transaction.
-    RoutedSettlement settled = 9;
   }
 }
 
