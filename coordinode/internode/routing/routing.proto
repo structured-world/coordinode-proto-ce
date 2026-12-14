@@ -29,9 +29,9 @@ service CommandRoutingService {
   // One long-lived stream between an ingress and a member that carries every
   // command the ingress routes there and their answers, each tagged with the
   // ingress's number for the command, so a command costs one message each
-  // way and no call of its own. Commands run concurrently; the order of the
-  // commands of one transaction is kept as for separate calls: the ingress
-  // sends the next only once the previous one is admitted.
+  // way and no call of its own. Commands run concurrently; the commands of
+  // one transaction run in the order they reach the member that holds it,
+  // and the ingress sends the next only once the previous one has run.
   //
   // The member rechecks the ingress's admission before each command it
   // reads. A statement's answer streams in frames, at most as many ahead of
@@ -280,11 +280,9 @@ message RoutedStatementFrame {
 
 // One event of a routed statement's answer.
 message RoutedStatementEvent {
+  reserved 1;
+  reserved "admitted";
   oneof event {
-    // A statement of a transaction has its place; the ingress may pass the
-    // next command of the same transaction on. A statement that commits on
-    // its own waits behind nothing and is answered without it.
-    Admitted admitted = 1;
     // The result's column names, before its first rows.
     Columns columns = 2;
     // A batch of rows, each a list of values in the engine's encoding.
@@ -296,9 +294,6 @@ message RoutedStatementEvent {
     bytes error = 5;
   }
 }
-
-// Carries nothing: the event is the signal.
-message Admitted {}
 
 // A result's column names, in order.
 message Columns {
@@ -402,10 +397,8 @@ message RoutedRollback {
   ActingContext actor = 1;
   // The transaction's ID, 16 bytes.
   bytes transaction_id = 2;
-  // The client did not ask for it: the stream a statement of the
-  // transaction ran on was lost, so the transaction is aborted and later
-  // commands for it are told so.
-  bool abandoned = 3;
+  reserved 3;
+  reserved "abandoned";
 }
 
 // Whether the rollback is done.
@@ -1296,8 +1289,8 @@ enum TransactionEndReason {
   TRANSACTION_END_REASON_IDLE_COMMIT_UNKNOWN = 5;
   // It was rolled back.
   TRANSACTION_END_REASON_ROLLED_BACK = 6;
-  // The stream a statement of it ran on was lost.
-  TRANSACTION_END_REASON_STREAM_LOST = 7;
+  reserved 7;
+  reserved "TRANSACTION_END_REASON_STREAM_LOST";
 }
 
 // A write OCC validation refused.

@@ -190,14 +190,18 @@ message Execute {
   // it runs the statement inside that transaction: it reads the
   // transaction's pinned snapshot and its writes buffer until Commit.
   //
-  // A transaction runs one command at a time, in the order this stream
-  // delivers them: a client may send its statements without awaiting each
-  // answer. A statement that fails aborts the transaction; later commands for
-  // it are refused with ABORTED, reason TRANSACTION_ABORTED. So is a
-  // transaction whose statement was running when its stream was lost: the
-  // client cannot know what the statement did, and a statement never runs
-  // twice. A transaction this stream left between commands stays open for
-  // another stream, on any member, to continue.
+  // A transaction runs one command at a time. The client sends its next
+  // command, the Commit included, only after a successful answer to the one
+  // before; commands of different transactions run side by side, on this
+  // stream and others. A statement that fails, or is cancelled or loses its
+  // stream while it still runs, aborts the transaction; later commands for it
+  // are refused with ABORTED, reason TRANSACTION_ABORTED. A statement that
+  // ran to its end stays in the transaction even when its answer does not
+  // reach the client whole (it ends with DEADLINE_EXCEEDED or CANCELLED, or
+  // the stream goes away): the client then cannot know what the statement
+  // did, so it does not continue the transaction and rolls it back. Between
+  // commands the transaction belongs to no stream: its next command may come
+  // on another stream, on any member.
   //
   // Any member passes the transaction's commands on to the leader, which
   // alone holds open transactions. When the leader changes the transaction
@@ -296,8 +300,9 @@ message Begin {
   coordinode.v1.operation.OperationRef operation = 4;
 }
 
-// Commit an interactive transaction once every command the stream sent for it
-// before has run.
+// Commit an interactive transaction. The client sends it only after every
+// statement of the transaction was answered successfully; a Begin sent just
+// before it on the same stream opens the transaction first.
 message Commit {
   // The transaction to commit, the ID its Begin carried.
   bytes txid = 1;
