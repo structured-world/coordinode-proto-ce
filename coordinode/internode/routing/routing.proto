@@ -89,6 +89,14 @@ message RoutedCancel {}
 // Carries nothing: the message is the signal.
 message RoutedSettled {}
 
+// How a settlement ended at the member.
+message RoutedSettlement {
+  // Empty when the statement stays in its transaction; otherwise the
+  // failure, a RoutedError in its protobuf encoding, as the other answers
+  // carry theirs.
+  bytes error = 1;
+}
+
 // One message from the member on a session.
 message RoutedReply {
   // The number the ingress gave the command this answers.
@@ -110,11 +118,14 @@ message RoutedReply {
     // The answer broke after it began (a row that could not be encoded):
     // what the command did is unknown. The text says what broke.
     string broken = 8;
-    // The member took the ingress's `settled`: the statement stays in its
-    // transaction whatever later becomes of the session. Until it arrives
-    // the ingress has not delivered the answer as taken, since a session
-    // lost before the member read the settlement aborts the transaction.
-    RoutedSettled settled = 9;
+    // The member's answer to the ingress's `settled`. Without an error the
+    // statement stays in its transaction whatever later becomes of the
+    // session; with one the statement does not stand (its transaction ended
+    // before the settlement reached it) and the ingress's caller gets that
+    // failure. Until it arrives the ingress has not delivered the answer as
+    // taken, since a session lost before the member read the settlement
+    // aborts the transaction.
+    RoutedSettlement settled = 9;
   }
 }
 
