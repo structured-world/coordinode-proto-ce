@@ -68,11 +68,12 @@ message RoutedRequest {
     // The ingress no longer reads the statement's answer: the statement
     // stops, and a transaction it ran in is aborted.
     RoutedCancel cancel = 8;
-    // The ingress delivered the statement's whole answer to its caller,
-    // after the answer's end: a transaction the statement ran in passes its
-    // turn to the next command. Until it arrives the member holds that
-    // turn; a cancel, or the session's end, before it aborts the
-    // transaction, its answer not known to have been taken.
+    // The ingress has the statement's whole answer, its end included, for
+    // its caller: a transaction the statement ran in passes its turn to the
+    // next command, and the member says so with its own `settled`. Until it
+    // arrives the member holds that turn; a cancel, or the session's end,
+    // before it aborts the transaction, its answer not known to have been
+    // taken.
     RoutedSettled settled = 10;
   }
   // The name of the namespace the command's client session is bound to: the
@@ -109,6 +110,11 @@ message RoutedReply {
     // The answer broke after it began (a row that could not be encoded):
     // what the command did is unknown. The text says what broke.
     string broken = 8;
+    // The member took the ingress's `settled`: the statement stays in its
+    // transaction whatever later becomes of the session. Until it arrives
+    // the ingress has not delivered the answer as taken, since a session
+    // lost before the member read the settlement aborts the transaction.
+    RoutedSettled settled = 9;
   }
 }
 
