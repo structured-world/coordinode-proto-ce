@@ -33,10 +33,14 @@ service CommandRoutingService {
   // one transaction run in the order they reach the member that holds it,
   // and the ingress sends the next only once the previous one has run.
   //
-  // The member rechecks the ingress's admission before each command it
-  // reads. A statement's answer streams in frames, at most as many ahead of
-  // the ingress as the credits it gave, so a slowly read answer holds back
-  // its own statement and no other. When the stream ends, every command
+  // The session's opening names the ingress's deployment in its
+  // `cn-deployment-bin` metadata; the member admits it only when that is its
+  // own deployment and the membership it installed both seats the member and
+  // binds the ingress's node identity. The member rechecks that admission
+  // before each command it reads. A statement's answer streams in frames, at
+  // most as many ahead of the ingress as the credits it gave, so a slowly
+  // read answer holds back its own statement and no other. When the stream
+  // ends, every command
   // still in flight stops at the member, and a transaction one of them ran in
   // is aborted; the ingress cannot know what those commands did.
   rpc Session(stream RoutedRequest) returns (stream RoutedReply);
@@ -69,12 +73,40 @@ message RoutedRequest {
     // running stops, which ends a transaction it runs in. One that already
     // ran to its end stays as it is.
     RoutedCancel cancel = 8;
+    // Publish a typed schema package at the leader, whose log decides it.
+    RoutedPublication publish = 10;
   }
   // The name of the namespace the command's client session is bound to: the
-  // member runs a statement, begin, commit or rollback in that namespace and
-  // no other. Required for those commands, which are refused without it;
-  // ignored for operation calls (the deployment's), credit and cancel.
+  // member runs a statement, begin, commit, rollback or publication in that
+  // namespace and no other. Required for those commands, which are refused
+  // without it; ignored for operation calls (the deployment's), credit and
+  // cancel.
   string namespace = 9;
+}
+
+// A client's schema publication, carried whole to the leader: the leader
+// reads the catalog, binds the names, decides what is published (nothing,
+// for a package already in place) and waits for readiness as the request
+// asks, exactly as if the client had reached it.
+message RoutedPublication {
+  // Who the publication acts for.
+  ActingContext actor = 1;
+  // The client's request: a coordinode.v2.graph.PublishSchemaRequest in its
+  // protobuf encoding, its operation and readiness allowance included.
+  bytes request = 2;
+  // What is left of the caller's deadline, in milliseconds; zero for none.
+  uint64 deadline_ms = 3;
+}
+
+// The leader's answer to a publication.
+message RoutedPublished {
+  // The answer the client gets: a coordinode.v2.graph.PublishSchemaResponse
+  // in its protobuf encoding, its causal receipt included. Empty when
+  // `error` is set.
+  bytes response = 1;
+  // Empty when the publication was answered; otherwise why it failed, a
+  // RoutedError in its protobuf encoding, at most 64 KiB.
+  bytes error = 2;
 }
 
 // Carries nothing: the message is the signal.
@@ -101,14 +133,24 @@ message RoutedReply {
     // The answer broke after it began (a row that could not be encoded):
     // what the command did is unknown. The text says what broke.
     string broken = 8;
+    // The answer to a schema publication.
+    RoutedPublished published = 9;
   }
 }
 
 // Why a member did not run a command.
 message RoutedRefusal {
-  // What was refused: "request" for a command that does not decode,
-  // "admission" for an ingress no longer admitted, "duplicate" for a number
-  // already in flight on the session.
+  // What was refused: "request" for a command that does not decode;
+  // "executor" when the member runs no routed command now (its installed
+  // membership does not seat it), which another member may run; "sender"
+  // when the ingress may not route here (its node identity no longer
+  // verifies, or the membership this member installed binds it to no
+  // member); "trusted" for a command acting with full trust at a
+  // member that runs routed commands for verified principals only;
+  // "duplicate" for a number already in flight on the session; "busy",
+  // "deadline" or "cancelled" for one that found or waited for no slot. A
+  // session refused as it opens carries the same reason in its
+  // `cn-routing-refused` response metadata.
   string reason = 1;
   // The member's account of it.
   string message = 2;
