@@ -217,7 +217,12 @@ message Execute {
   // configured default. Within the message, a level of
   // READ_CONCERN_LEVEL_UNSPECIFIED, a zero after_ts or at_timestamp, a
   // READINESS_UNSPECIFIED readiness and an absent after_position likewise
-  // leave that part to the session. Refused with INVALID_ARGUMENT on a
+  // leave that part to the session, with one exception: a statement whose
+  // own level is READ_CONCERN_LEVEL_LINEARIZABLE takes no after_ts or
+  // after_position from the session, since it already sees every write whose
+  // commit was answered as successful before it began. An after_ts or
+  // after_position it names itself is still refused with the linearizable
+  // level, as on any call. Refused with INVALID_ARGUMENT on a
   // statement inside a transaction, which runs under the settings fixed at
   // its Begin.
   optional coordinode.v1.replication.ReadConcern read_concern = 5;
