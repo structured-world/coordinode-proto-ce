@@ -340,7 +340,9 @@ message RelationshipTarget {
   uint64 target_id = 3;
 
   // The version or discriminator of an instance, in its key encoding; empty
-  // for a relationship's presence or properties.
+  // for a relationship's presence or properties, and for the instance an
+  // empty discriminator identifies. Which target of LogicalChange is set
+  // tells them apart.
   bytes instance = 4;
 }
 

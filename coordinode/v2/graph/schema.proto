@@ -522,7 +522,10 @@ message CreateEdgeTypeRequest {
   bool temporal = 3;
   // The declared property that, with the endpoints, identifies one edge, so
   // one endpoint pair can hold several edges of the type. It must be a NOT
-  // NULL property of type INT64, FLOAT64, BOOL, TIMESTAMP, STRING or BLOB.
+  // NULL property of type INT64, FLOAT64, BOOL, TIMESTAMP, STRING, BINARY or
+  // BLOB. BINARY values are the same when their length and bytes are, and the
+  // empty value is a value. "valid_from" and "valid_to" of a temporal type
+  // are times, TIMESTAMP or INT64, whether or not named here.
   // Empty: at most one edge per endpoint pair, or, for a temporal type,
   // edges identified by their "valid_from". Cannot be changed later.
   string discriminator = 4;
