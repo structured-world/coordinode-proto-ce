@@ -86,11 +86,19 @@ message Path {
   repeated PathRel rels = 2;
 }
 
-// One relationship hop inside a Path: its type and endpoint node ids.
-// Relationship properties are not carried; fetch them by endpoint pair when
-// they are needed.
+// One relationship hop inside a Path: which stored relationship the path
+// crossed. Its properties are not carried. The type, the endpoints and, where
+// it is set, the discriminator together name the relationship: a type
+// declared DISCRIMINATED BY keeps several of them between one pair, so the
+// pair alone does not.
 message PathRel {
   string edge_type = 1;
   uint64 source = 2;
   uint64 target = 3;
+  // The value of the discriminating property of the relationship crossed, in
+  // that property's type. Unset when the type declares no discriminator of
+  // its own; an empty bytes or string value is set. In a request, a value
+  // that is null, a list, a map or of any other type no discriminator can
+  // have is refused with INVALID_ARGUMENT.
+  PropertyValue discriminator = 4;
 }
