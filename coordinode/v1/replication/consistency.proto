@@ -114,7 +114,10 @@ message HistoryPosition {
 // causal session keeps the largest `operation_time` it has received and
 // passes it as `ReadConcern.after_ts`.
 message CausalReceipt {
-  // For a write, the commit timestamp of its own writes; for a read, the
+  // For a write, the commit timestamp of its own writes, or the later commit
+  // that put in force a definition its answer reports as ready to use: what
+  // follows at any member then finds it. An answer under READINESS_IMMEDIATE
+  // promises no readiness and need not cover that commit. For a read, the
   // latest commit its view saw that every member applying the same log can
   // be brought to: a causal lower bound for what follows, covering the state
   // read, never a later point from the clock. HLC microseconds. Zero when
@@ -122,7 +125,8 @@ message CausalReceipt {
   // a write answered before it committed (a volatile journal level, or
   // `acks: 0`), which gives no causal dependency to wait for.
   uint64 operation_time = 1;
-  // Where the write's own entry is in its history's log. Absent for a read,
+  // Where the write's own entry is in its history's log; `operation_time`
+  // can be later than that entry. Absent for a read,
   // and outside a replicated group.
   HistoryPosition position = 2;
 }
