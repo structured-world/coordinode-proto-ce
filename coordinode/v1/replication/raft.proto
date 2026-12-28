@@ -30,9 +30,18 @@ service RaftService {
   // This is the primary replication path — higher throughput than unary.
   rpc StreamAppend(stream RaftPayload) returns (stream RaftPayload);
 
-  // Snapshot transfer (client streaming).
-  // Leader streams snapshot chunks, follower responds with ack.
-  rpc Snapshot(stream RaftPayload) returns (RaftPayload);
+  // Snapshot transfer. The leader streams a header naming its vote and the
+  // snapshot, then the store in chunks. The answer opens as soon as the
+  // sender is admitted, before anything of the store is read, and carries one
+  // message: the member's own vote, once it holds the snapshot. How long that
+  // takes is the member's disk to say, so a deadline of the caller bounds the
+  // opening of the answer, not its message. An answer that ends without the
+  // message installed nothing the leader may count on: it sends the snapshot
+  // again. Until the member's consensus has the snapshot, the end of the call
+  // ends the receive, and a later transfer by the same or a newer leader takes
+  // its place.
+  // Payload: msgpack(snapshot chunk messages) → msgpack(SnapshotResponse)
+  rpc Snapshot(stream RaftPayload) returns (stream RaftPayload);
 
   // Leadership transfer (unary).
   rpc TransferLeader(RaftPayload) returns (RaftEmpty);
