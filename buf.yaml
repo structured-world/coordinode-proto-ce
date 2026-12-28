@@ -15,3 +15,7 @@ lint:
     - RPC_REQUEST_RESPONSE_UNIQUE
   ignore:
     - google/
+  ignore_only:
+    # The inter-node handshake RPC path is fixed across releases.
+    SERVICE_SUFFIX:
+      - coordinode/internode/handshake.proto
